@@ -1,0 +1,104 @@
+-- ==================== NUEVA PESTAÑA AUTO FARM OBJETOS ====================
+local ObjectsTab = Window:CreateTab("🛠️ Auto Farm Objetos", 4483362458)
+
+local AutoObjectsEnabled = false
+local SelectedObjectNPCs = {}
+local ObjectFlySpeed = 160
+
+-- Lista de NPCs / Bosses importantes que dan objetos (Sea 1 y Sea 2)
+local ObjectNPCList = {
+    "Thief Boss", "Monkey Boss", "Desert Boss", "Winter Warden",
+    "Panda Sorcerer", "Jinwoo", "Jin Woo", "Alucard", "Vampire King",
+    "Gojo", "Sukuna", "Cursed King", "Shadow Monarch", "Katana Seller",
+    "Strongest Of Today", "Gilgamesh", "Cosmic Being", "Sea Traveler",
+    "Quest NPC", "Boss Summoner", "Ancient Fragment", "Map Piece Boss"
+}
+
+ObjectsTab:CreateToggle({
+    Name = "🛠️ Auto Farm Objetos Activado",
+    CurrentValue = false,
+    Callback = function(Value)
+        AutoObjectsEnabled = Value
+        Rayfield:Notify({
+            Title = "Auto Farm Objetos",
+            Content = Value and "Volando hacia NPCs seleccionados..." or "Desactivado",
+            Duration = 4
+        })
+    end,
+})
+
+ObjectsTab:CreateDropdown({
+    Name = "Selecciona NPCs / Bosses para farmear objetos",
+    Options = ObjectNPCList,
+    MultipleOptions = true,
+    Callback = function(Selected)
+        SelectedObjectNPCs = Selected
+    end,
+})
+
+ObjectsTab:CreateSlider({
+    Name = "Velocidad de Vuelo",
+    Range = {100, 280},
+    Increment = 10,
+    CurrentValue = 160,
+    Callback = function(Value)
+        ObjectFlySpeed = Value
+    end,
+})
+
+-- ==================== LOOP AUTO FARM OBJETOS ====================
+task.spawn(function()
+    while task.wait(0.8) do
+        if not AutoObjectsEnabled or #SelectedObjectNPCs == 0 then continue end
+        
+        local Player = game.Players.LocalPlayer
+        local Character = Player.Character
+        if not Character or not Character:FindFirstChild("HumanoidRootPart") then continue end
+        local Root = Character.HumanoidRootPart
+        
+        local ClosestTarget = nil
+        local ShortestDist = math.huge
+        
+        for _, v in ipairs(game.Workspace:GetDescendants()) do
+            if v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") and v.Humanoid.Health > 0 then
+                local name = v.Name
+                local headText = ""
+                if v:FindFirstChild("Head") and v.Head:FindFirstChild("Nametag") then
+                    headText = v.Head.Nametag.Text
+                end
+                
+                for _, targetName in ipairs(SelectedObjectNPCs) do
+                    if string.find(name:lower(), targetName:lower()) or string.find(headText:lower(), targetName:lower()) then
+                        local Dist = (Root.Position - v.HumanoidRootPart.Position).Magnitude
+                        if Dist < ShortestDist then
+                            ShortestDist = Dist
+                            ClosestTarget = v.HumanoidRootPart
+                        end
+                    end
+                end
+            end
+        end
+        
+        if ClosestTarget then
+            -- Volar hacia el objetivo
+            local Direction = (ClosestTarget.Position - Root.Position).Unit
+            local MoveAmount = math.min(ObjectFlySpeed * 0.13, ShortestDist)
+            Root.CFrame = Root.CFrame + Direction * MoveAmount
+            
+            -- Ataque
+            local Tool = Character:FindFirstChildOfClass("Tool")
+            if Tool then
+                Tool:Activate()
+            end
+            
+            -- Instant Kill (si está activado en la pestaña principal)
+            if InstantKillEnabled then
+                pcall(function()
+                    ClosestTarget.Parent.Humanoid.Health = 0
+                end)
+            end
+        end
+    end
+end)
+
+Rayfield:LoadConfiguration()
